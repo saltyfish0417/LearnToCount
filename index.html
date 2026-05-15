@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>恐龍考古學家 - 最終無痕版</title>
+    <style>
+        :root {
+            --jungle-green: #1b4332;
+            --path-tan: #f6e8c3;
+            --dino-orange: #fb8500;
+            --success-green: #2d6a4f;
+            --fail-red: #ef4444;
+            --hint-gold: #fbbf24;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--path-tan);
+            background-image: radial-gradient(#d4c3a3 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            padding: 15px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .container.active { display: flex; opacity: 1; }
+
+        .card {
+            background: white;
+            padding: 30px 20px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            width: 100%;
+            text-align: center;
+            border: 6px solid var(--jungle-green);
+        }
+
+        .settings-grid { display: flex; justify-content: center; gap: 20px; margin: 25px 0; }
+        .input-box { display: flex; flex-direction: column; gap: 8px; font-weight: bold; }
+        input {
+            width: 100px; height: 70px; font-size: 2.2rem;
+            text-align: center; border: 4px solid var(--jungle-green);
+            border-radius: 20px; color: var(--jungle-green); font-weight: bold;
+        }
+
+        .game-header { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .target-box {
+            background: var(--dino-orange); color: white;
+            padding: 15px 40px; border-radius: 25px;
+            font-size: 1.6rem; font-weight: 900;
+            display: flex; align-items: center; gap: 15px;
+            box-shadow: 0 6px 0 #e67e22;
+        }
+        #target-text { font-size: 4rem; line-height: 1; }
+
+        .egg-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            width: 100%;
+        }
+
+        @media (max-width: 450px) { .egg-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        .egg {
+            aspect-ratio: 0.85;
+            background: #fff;
+            /* 蛋殼形狀 */
+            border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.2rem; font-weight: 800;
+            cursor: pointer; border: 4px solid #e5e7eb;
+            position: relative; transition: all 0.2s;
+            box-shadow: 0 5px 0 #d1d5db;
+            overflow: hidden; 
+            /* 強制內容裁剪為蛋殼形狀，徹底避免邊緣溢出 */
+            clip-path: ellipse(50% 50% at 50% 50%);
+        }
+
+        .egg.hint {
+            border-color: var(--hint-gold);
+            box-shadow: 0 0 15px var(--hint-gold);
+            animation: hintGlow 1.5s infinite ease-in-out;
+            z-index: 10;
+        }
+
+        @keyframes hintGlow {
+            0%, 100% { transform: scale(1); border-width: 4px; }
+            50% { transform: scale(1.05); border-width: 6px; box-shadow: 0 0 25px var(--hint-gold); }
+        }
+
+        .egg.correct {
+            border-color: var(--success-green);
+            box-shadow: none; 
+            transform: translateY(5px);
+            background: #fff;
+            animation: none;
+        }
+        .egg.correct span { display: none; }
+
+        .dino-container {
+            width: 100%;
+            height: 100%;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 5px; 
+            /* 關鍵：mix-blend-mode 設為 multiply 以去除圖片灰白色背景，使其與蛋殼融合 */
+            mix-blend-mode: multiply; 
+            animation: dinoPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes dinoPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .dino-img { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: contain; 
+            filter: contrast(1.05) brightness(1.02);
+            pointer-events: none;
+        }
+
+        .egg.correct .dino-container { display: flex; }
+
+        .egg.wrong { background: var(--fail-red); animation: shake 0.4s; color: white; border-color: #991b1b; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .review-box {
+            margin-top: 20px; padding: 20px; background: #fef2f2;
+            border-radius: 20px; border: 2px dashed var(--fail-red);
+            text-align: center; width: 100%;
+        }
+
+        .review-item {
+            display: inline-flex; align-items: center; justify-content: center;
+            background: var(--fail-red); color: white;
+            width: 50px; height: 50px; border-radius: 50%; margin: 5px;
+            font-weight: 900; font-size: 1.5rem;
+            box-shadow: 0 4px 0 #991b1b;
+        }
+
+        .btn {
+            background: var(--jungle-green); color: white; border: none;
+            padding: 18px 45px; border-radius: 50px; font-size: 1.4rem;
+            font-weight: bold; cursor: pointer; box-shadow: 0 6px 0 #081c15;
+            margin-top: 15px;
+        }
+        .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #081c15; }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen" class="container active">
+        <div class="card">
+            <h1>🦕 恐龍大考古</h1>
+            <div class="settings-grid">
+                <div class="input-box"><span>開始</span><input type="number" id="start-num" value="1"></div>
+                <div class="input-box"><span>結束</span><input type="number" id="end-num" value="10"></div>
+            </div>
+            <button class="btn" onclick="startGame()">開始考古</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="container">
+        <div class="game-header">
+            <div class="target-box">找出：<span id="target-text">1</span></div>
+            <div style="font-weight: bold; color: var(--jungle-green);">考古進度：<span id="cur-score">0</span> / <span id="total-score">10</span></div>
+        </div>
+        <div id="egg-grid" class="egg-grid"></div>
+    </div>
+
+    <div id="result-screen" class="container">
+        <div class="card">
+            <h1 style="color: var(--success-green);">🌟 考古大成功！</h1>
+            <div id="review-area" class="review-box">
+                <p style="margin: 0 0 10px 0; font-weight: bold; color: var(--fail-red);">📝 考古筆記（這些要再複習）：</p>
+                <div id="error-list"></div>
+            </div>
+            <button class="btn" onclick="resetToSetup()">重新考古</button>
+        </div>
+    </div>
+
+    <script>
+        let startVal, endVal, currentTarget;
+        let errorLog = {};
+        let wrongCount = 0;
+
+        // 恐龍圖片 ID 庫
+        const dinoFileIds = [
+            "1jTXMElg3YR42EQURhYvhu9rTLKy9cHVn", "1SWh5VCTPlbs-MDEIniuGN7ev4yl06L4e", "1WgK7h4lPkhgtefiEPJvXlLEbdqrSz4UM", 
+            "1aNbCaJMh5TNm9gpVuJn5OHVen5x7LuOS", "13jtByfQ0RMDxG9xO_GlPFNHoE-keLQwo", "1NE5XPo9MuUio6IPDUVC3_bYTw7b5-9WR", 
+            "1D78kKPUONcsVAX0Hb5QfSQZNEzfqaJqZ", "1amknFwmoRL9nwpx6ZMmD65YinKT9qQNj", "1h1jTnWSd4s1TT-F2b_wy35D3ZEBprRVn", 
+            "1JwZv9AZVCJEQ3Mr2YiGhS-Qcn5tSDiX4", "1-napPZOVoLltUzU4UPvyln3iaP37rSdZ", "1pVwdJ230pPfi7qCTLYNVMlCL8Cm2-UOp", 
+            "1UYhsLAG2-rk5sEWho02RTTkA1AlmEBpf", "1Bj2B2c2y9T8357MVp9EYT5eedGxAMn7H", "1r9fkZOkVOqNNG0qHH7w5uFPoYuj9B7eJ", 
+            "1poXPVSneWsJibOVVYha3rYoGn1k19u7V", "1U1R9mjaSK430yO79fE-jBX5zM9Gh0KS4", "16CCr-poFCvyc2TQI64fSH9ICahNOIpIM", 
+            "1s72sB7YBId4_ypJbnldUSKcL4T9nkeVs", "112DdKm6_-7AEDgf-MTKH0ReKuruEem1Q", "1O8gIZKMVgogn_4fuYvlki4y7-GBSnWt5", 
+            "13oTz4WFFcXeg2nj_Eozbzbs0H6tb6H-C", "1D4BibUTTQ5mBYHQ-NqSmQQgagBD57Z_B", "178BFuTGqcp8__7xo0Tii_Y7Zu8QyJ1CU", 
+            "1BfjmLv2qMK9RzZSbcbXwXz-4mO63xmhy", "1CWS5WejNw_srXR3sr90DPpKOjCPRtRo4", "15zr0yGhyzCpmiqLS7hucfRj-YX3Ky1pK", 
+            "1o-8v67ebKYoK0p2SPkiysn271kdiH_tS", "1hg2ON2AupUqCyvkLN8W0JRXKiEnXkV1v", "11dBYmzK-NL5V7JxVEpFUG-XJULUHvxWr", 
+            "1OJ80Yqyh6bvhbou60Bx_d10Dgb9ljwHS", "1qrq-VJh5GU5ItsPrd-qBOZ0h-CLRPGWl", "1gTdtwQfvxdM-Xqz5Gi_7bhDi81PRveHR", 
+            "1Zi7W64JOVY_VZx9gmZoCU8D8zFGPS2JV", "16z7FHHADtskV-kOKvwXEBEQX27ZMQtye", "1uls0NYYqDP0JKHnJLIfk78Ov7iRLutMj", 
+            "1Z8j_j4UIntWM1c_j6a3EU5yV4E3_qJnU", "1IIXm5iVHs_6AGqlSZqCNF8uWyhbeI1-h", "1tfRjNjn5ciJekxy669dadxKygFxuH77A", 
+            "1wPZxWcg4ZRYJrStXAveqT_y11g2_DbQr", "1BpnUIj2OTJp1dI0QQcItI9FyxmlzVMYu", "1WxgVT9ijjD4NVfaELWi2R9qDBpKUFQPA", 
+            "15G1RBkvDrUzrXz0tjw0oD1DAgsz8yBwI", "1FvWzA5fR5kS33C1WkSL6p619J8VVS4om", "1MvZLQz3sPHHDp3dM9jmb1BSvZJr9WooC", 
+            "1l5bzs1o2pR48RAYZYsl1TezO1QqW0VY-", "1cL0B7dv_smg4FrU-nbFQ5OwtdR78f7cF", "1K2SGCZq4scYJG83zMO9xLCh5CyTNxdX3", 
+            "1WdtXK37AWQipKJMPVN-_pdLXYvPRSW8n", "15DaSNrJywGRN1mgR5N4Jqqxbxhn4DaDj", "1O2bC8Kzk_4rwuGxPIGXIcP4q_u1O2Voz", 
+            "1G4vr6GMwzPwPog0hR0ox0YYLZbMfkqmD", "17n3T4swQwPLha3h5DOfNZUae3F-9AtBQ", "1EmjcVKgy5ymMv3kz-3TQq1GO6IxSsiRt", 
+            "1mkTIQvnWHcHW9KLV4fa7-Q-nvJ0MqmAl", "1V5XQnOAahvVZUCEnNWaCK6BHhLiKzxxb", "1rvVStEnF1TjZrCP8-c6ztwcRp91-trKd", 
+            "1pZHsT2i4v0noE_AdnBPrnxQ4myla7xUJ", "1U7QvcbLWeck-4f5J17OB4G9gKrezYMic", "1Jlf18aINxpNx8ASkseKmc1aKxvJXehY3"
+        ];
+
+        function getDinoUrl(id) { return `https://lh3.googleusercontent.com/d/${id}=s400`; }
+
+        function startGame() {
+            startVal = parseInt(document.getElementById('start-num').value);
+            endVal = parseInt(document.getElementById('end-num').value);
+            if (isNaN(startVal) || isNaN(endVal) || startVal >= endVal) return;
+
+            currentTarget = startVal;
+            errorLog = {};
+            wrongCount = 0;
+            initGrid();
+            updateUI();
+            switchScreen('game-screen');
+        }
+
+        function resetToSetup() { switchScreen('setup-screen'); }
+
+        function initGrid() {
+            const grid = document.getElementById('egg-grid');
+            grid.innerHTML = '';
+            let nums = [];
+            for (let i = startVal; i <= endVal; i++) nums.push(i);
+            
+            // 隨機排列數字
+            nums.sort(() => Math.random() - 0.5);
+            // 隨機選擇恐龍
+            let shuffledIds = [...dinoFileIds].sort(() => Math.random() - 0.5);
+
+            nums.forEach((n, idx) => {
+                const egg = document.createElement('div');
+                egg.className = 'egg';
+                egg.id = `egg-val-${n}`;
+                egg.dataset.number = n;
+                egg.innerHTML = `<span>${n}</span>`;
+                
+                const dinoBox = document.createElement('div');
+                dinoBox.className = 'dino-container';
+                const img = document.createElement('img');
+                img.className = 'dino-img';
+                // 確保每個數字對應一個隨機但不重複的恐龍（若數字多於恐龍則循環）
+                img.src = getDinoUrl(shuffledIds[idx % shuffledIds.length]);
+                
+                dinoBox.appendChild(img);
+                egg.appendChild(dinoBox);
+                egg.onclick = () => checkAnswer(n, egg);
+                grid.appendChild(egg);
+            });
+        }
+
+        function checkAnswer(clickedNum, element) {
+            if (element.classList.contains('correct')) return;
+
+            if (clickedNum === currentTarget) {
+                // 答對了
+                element.classList.remove('hint');
+                element.classList.add('correct');
+                wrongCount = 0;
+
+                if (currentTarget === endVal) {
+                    setTimeout(showFinalResult, 1000);
+                } else {
+                    currentTarget++;
+                    updateUI();
+                }
+            } else {
+                // 答錯了
+                element.classList.add('wrong');
+                errorLog[currentTarget] = true;
+                wrongCount++;
+
+                // 錯誤三次後的提示
+                if (wrongCount >= 3) {
+                    const targetEgg = document.getElementById(`egg-val-${currentTarget}`);
+                    if (targetEgg) targetEgg.classList.add('hint');
+                }
+
+                setTimeout(() => element.classList.remove('wrong'), 500);
+            }
+        }
+
+        function showFinalResult() {
+            const errorListDiv = document.getElementById('error-list');
+            const reviewArea = document.getElementById('review-area');
+            errorListDiv.innerHTML = '';
+
+            const mistakes = Object.keys(errorLog).sort((a, b) => a - b);
+            if (mistakes.length > 0) {
+                reviewArea.style.display = 'block';
+                mistakes.forEach(num => {
+                    const item = document.createElement('div');
+                    item.className = 'review-item';
+                    item.innerText = num;
+                    errorListDiv.appendChild(item);
+                });
+            } else {
+                reviewArea.style.display = 'none';
+            }
+            switchScreen('result-screen');
+        }
+
+        function updateUI() {
+            document.getElementById('target-text').innerText = currentTarget;
+            document.getElementById('cur-score').innerText = currentTarget - startVal;
+            document.getElementById('total-score').innerText = endVal - startVal + 1;
+        }
+
+        function switchScreen(id) {
+            document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+    </script>
+</body>
+</html>
